@@ -9,8 +9,8 @@ android {
         applicationId = namespace
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "14.1" // prefix must equal the extensions-lib version
+        versionCode = 2
+        versionName = "14.2" // prefix must equal the extensions-lib version
     }
     val ks = System.getenv("KEYSTORE")
     if (ks != null) signingConfigs.create("own") {

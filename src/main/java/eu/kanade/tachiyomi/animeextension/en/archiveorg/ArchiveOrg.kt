@@ -118,17 +118,35 @@ class ArchiveOrg : AnimeHttpSource() {
         return GET("$baseUrl/metadata/$id#${episode.url.substringAfter('#')}", headers)
     }
 
+    // The item's official torrent; null if it is missing or cannot be read
+    private fun torrent(id: String): Torrent? = runCatching {
+        client.newCall(GET("$baseUrl/download/$id/${id}_archive.torrent", headers)).execute().use {
+            check(it.isSuccessful)
+            Torrent(it.body.bytes())
+        }
+    }.getOrNull()
+
     override fun videoListParse(response: Response): List<Video> {
         val wanted = Uri.decode(response.request.url.encodedFragment.orEmpty())
         val root = JSONObject(response.body.string())
         val id = root.getJSONObject("metadata").getString("identifier")
-        return videoFiles(root).filter { group(it) == wanted }
+        val files = videoFiles(root).filter { group(it) == wanted }
             .sortedByDescending { it.optString("height").toIntOrNull() ?: 0 }
-            .map { f ->
-                val link = "$baseUrl/download/$id/${Uri.encode(f.getString("name"), "/")}"
-                val height = f.optString("height").let { if (it.isEmpty()) "" else " ${it}p" }
-                Video(link, f.optString("format", "video") + height, link)
-            }
+
+        fun label(f: JSONObject): String {
+            val height = f.optString("height").let { if (it.isEmpty()) "" else " ${it}p" }
+            return f.optString("format", "video") + height
+        }
+
+        val direct = files.map { f ->
+            val link = "$baseUrl/download/$id/${Uri.encode(f.getString("name"), "/")}"
+            Video(link, label(f), link)
+        }
+        val torrent = torrent(id) ?: return direct
+        val peer = files.mapNotNull { f ->
+            torrent.magnet(f.getString("name"))?.let { Video(it, "Torrent: ${label(f)}", it) }
+        }
+        return direct + peer
     }
 
     override fun videoUrlParse(response: Response): String = throw UnsupportedOperationException()

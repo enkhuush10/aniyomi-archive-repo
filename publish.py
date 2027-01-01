@@ -21,15 +21,20 @@ if not fp:
 gradle = Path("build.gradle.kts").read_text()
 code = int(re.search(r"versionCode = (\d+)", gradle).group(1))
 version = re.search(r'versionName = "([^"]+)"', gradle).group(1)
-sid = int.from_bytes(hashlib.md5(b"internet archive/en/1").digest()[:8], "big") & (2**63 - 1)
+
+def source(name, base_url):
+    digest = hashlib.md5(f"{name.lower()}/en/1".encode()).digest()[:8]
+    sid = int.from_bytes(digest, "big") & (2**63 - 1)
+    return {"name": name, "lang": "en", "id": str(sid), "baseUrl": base_url}
+
 apk_name = f"aniyomi-en.archiveorg-v{version}.apk"
 
 Path("out/apk").mkdir(parents=True, exist_ok=True)
 shutil.copy(a.apk, f"out/apk/{apk_name}")
 index = [{"name": "Aniyomi: Internet Archive", "pkg": PKG, "apk": apk_name, "lang": "en",
-          "code": code, "version": version, "nsfw": 0,
-          "sources": [{"name": "Internet Archive", "lang": "en", "id": str(sid),
-                       "baseUrl": "https://archive.org"}]}]
+          "code": code, "version": version, "nsfw": 0, "torrent": 1,
+          "sources": [source("Internet Archive", "https://archive.org"),
+                      source("Blender Open Movies", "https://webtorrent.io")]}]
 Path("out/index.min.json").write_text(json.dumps(index, separators=(",", ":")))
 Path("out/repo.json").write_text(json.dumps({"meta": {
     "name": cfg["REPO_NAME"].strip(), "website": base, "signingKeyFingerprint": fp}}, indent=2))
